@@ -48,6 +48,17 @@ export function arrowHits(a: Arrow, m: { x: number; y: number; hp: number; kind?
   return Math.hypot(a.x - cx, a.y - cy) <= r + ARROW.radius;
 }
 
+export function arrowHitsBrick(a: { x: number; y: number }, bricks: Array<{ x: number; y: number; angle?: number }>): boolean {
+  for (const b of bricks) {
+    const ang = b.angle ?? 0;
+    const cos = Math.abs(Math.cos(ang)), sin = Math.abs(Math.sin(ang));
+    const hw = 8 * cos + 4 * sin + 2;
+    const hh = 8 * sin + 4 * cos + 2;
+    if (Math.abs(a.x - b.x) <= hw && Math.abs(a.y - b.y) <= hh) return true;
+  }
+  return false;
+}
+
 export function segmentBlocked(x0: number, y0: number, x1: number, y1: number,
   bricks: Array<{ x: number; y: number }>): boolean {
   for (const b of bricks) {

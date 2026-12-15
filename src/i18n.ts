@@ -1,6 +1,6 @@
 export const STRINGS = {
   id: {
-    menu_start: 'BANGUN KASTIL', menu_tagline: 'BATA PUNYA MASSA', menu_version: 'V2.0',
+    menu_start: 'BANGUN KASTIL', menu_tagline: 'BATA PUNYA MASSA', menu_version: 'V0.0.1',
     tutorial_1: 'SUSUN BATA.', tutorial_2: 'BATA PUNYA MASSA.',
     tutorial_3: 'DINDING YANG RUNTUH TIDAK KEMBALI.',
     tutorial_4: 'BELANJAKAN BAHAN DI BENGKEL UNTUK TEKNOLOGI.',
@@ -50,7 +50,7 @@ export const STRINGS = {
     tech_mortar_d: 'Bata yang bergeser sampai 8 px / 8° kembali ke slot, bukan jadi puing.',
   },
   en: {
-    menu_start: 'BUILD CASTLE', menu_tagline: 'BRICKS HAVE MASS', menu_version: 'V2.0',
+    menu_start: 'BUILD CASTLE', menu_tagline: 'BRICKS HAVE MASS', menu_version: 'V0.0.1',
     tutorial_1: 'STACK BRICKS.', tutorial_2: 'BRICKS HAVE MASS.',
     tutorial_3: 'COLLAPSED WALLS DO NOT COME BACK.',
     tutorial_4: 'SPEND MATERIAL IN THE WORKSHOP FOR TECHNOLOGY.',

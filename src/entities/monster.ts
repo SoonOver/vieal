@@ -58,14 +58,44 @@ export function spawnWave(waveIndex: number, startX: number = SPAWN_X): Monster[
 
 /** AABB overlap test helper exported for tests / probe logic. */
 export function brickAabb(b: Brick): { x0: number; y0: number; x1: number; y1: number } {
+  // Centre follows the brick's physical position when it has one (fallen
+  // bricks during a wave); grid cell is the fallback for freshly placed
+  // bricks whose x/y have not been synced yet.
+  let cx: number, cy: number;
   if (b.kind === 'brick' && b.cell) {
     const c = cellToWorld(b.cell as Cell);
-    return { x0: c.x - 8, y0: c.y - 4, x1: c.x + 8, y1: c.y + 4 };
+    cx = b.x || c.x; cy = b.y || c.y;
+  } else {
+    cx = b.x; cy = b.y;
   }
-  // rubble: approximate by its rotation extents around centre
   const cos = Math.abs(Math.cos(b.angle)), sin = Math.abs(Math.sin(b.angle));
   const hw = 8 * cos + 4 * sin, hh = 8 * sin + 4 * cos;
-  return { x0: b.x - hw, y0: b.y - hh, x1: b.x + hw, y1: b.y + hh };
+  return { x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh };
+}
+
+/** Top edge (world y) of the highest brick in a grid column. */
+function columnTopY(bricks: BrickStore, col: number): number {
+  let top: number = WORLD.floorY;
+  for (const b of bricks.all()) {
+    if (b.kind === 'brick' && b.cell && b.cell.col === col) {
+      const a = brickAabb(b);
+      if (a.y0 < top) top = a.y0;
+    }
+  }
+  return top;
+}
+
+/** While climbing, the wall is beside the climber's body, not ahead of it. */
+function probeClimbTarget(m: Monster, bricks: BrickStore): Brick | null {
+  const s = MONSTERS[m.kind];
+  const px0 = m.x - 2, px1 = m.x + s.w;
+  const py0 = m.y - s.h, py1 = m.y;
+  for (const b of bricks.all()) {
+    const a = brickAabb(b);
+    if (a.x1 < px0 || a.x0 > px1 || a.y1 < py0 || a.y0 > py1) continue;
+    return b;
+  }
+  return null;
 }
 
 function probeTarget(m: Monster, bricks: BrickStore): Brick | null {
@@ -114,32 +144,34 @@ export function stepMonster(mOrig: Monster, dt: number, bricks: BrickStore, core
   m.lastX = m.x;
 
   if (m.climbing) {
-    // climb up the left face of the wall
+    // climb up the left face until there is no brick beside us (the top),
+    // then step over the parapet and drop behind the wall
     m.y -= 60 * dt;
-    m.climbBricks += 60 * dt / (s.h || 16);
-    const top = probeTarget(m, bricks);
-    if (!top || m.climbBricks >= 12) {
+    m.climbBricks += 60 * dt / 8;
+    const beside = probeClimbTarget(m, bricks);
+    if (!beside) {
       m.climbing = false;
-      // step onto/behind top: move left a bit and resume walking (will re-probe)
-      m.x -= 4;
-      if (m.climbBricks >= 12) { m.y = WORLD.floorY; m.x -= 8; }
+      m.x -= s.w + 4;
     }
     m.vx = 0; m.vy = -60;
     return events;
   }
 
-  let target = probeTarget(m, bricks);
-  if (!target && m.stuckTimer >= 3) target = nearestAhead(m, bricks);
-  m.targetBrickId = target ? target.id : null;
-
   const coreRight = coreX + CORE.w;
   const reachedCore = m.x <= coreRight + 2;
 
+  let target = probeTarget(m, bricks);
+  // Stuck fallback must not pull a core-attacking monster off the core
+  // toward a distant wall behind it.
+  if (!target && !reachedCore && m.stuckTimer >= 3) target = nearestAhead(m, bricks);
+  m.targetBrickId = target ? target.id : null;
+
   if (m.kind === 'climber' && target) {
-    // decide to climb if wall is tall: target column higher than 1 brick
+    // climb when the wall column ahead is taller than the climber itself,
+    // and only from beside that wall — never teleport to a distant face
     const a = brickAabb(target);
-    const wallTop = a.y0;
-    if (WORLD.floorY - wallTop > s.h * 1.5) {
+    const wallTop = target.cell ? columnTopY(bricks, target.cell.col) : a.y0;
+    if (WORLD.floorY - wallTop > s.h * 1.5 && a.x0 <= m.x + 4 && m.x - a.x0 <= 28) {
       m.climbing = true; m.climbBricks = 0;
       m.x = a.x0 - 2;
       return events;

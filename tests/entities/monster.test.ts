@@ -30,3 +30,31 @@ test('monster berjalan ke kiri tanpa rintangan', () => {
   stepMonster(m, 0.5, s, 80);
   expect(m.x).toBeLessThan(x0);
 });
+test('monster membidik bata dari posisi fisiknya, bukan sel grid', () => {
+  const s = new BrickStore();
+  const b = s.place({ col: 14, row: 0 })!; // cell centre x=352
+  // bata sudah jatuh jauh ke kanan secara fisik; sel grid masih di 352
+  b.x = 700; b.y = WORLD.floorY - 4; b.angle = 0;
+  const m = makeMonster('goblin', 346);
+  m.attackTimer = 0.8;
+  const ev = stepMonster(m, 0.1, s);
+  expect(ev.some(e => e.type === 'hitBrick')).toBe(false);
+  expect(m.x).toBeLessThan(346); // berjalan melewati sel kosong itu
+});
+test('pemanjat mencapai puncak dinding tinggi lalu turun di belakangnya', () => {
+  const s = new BrickStore();
+  for (let row = 0; row < 30; row++) s.place({ col: 14, row })!;
+  const face = 344; // left edge col 14
+  const m = makeMonster('climber', 346);
+  let transitionY: number | null = null;
+  let wasClimbing = false;
+  for (let i = 0; i < 900; i++) {
+    stepMonster(m, 1 / 60, s, 80);
+    if (m.climbing && !wasClimbing) wasClimbing = true;
+    if (wasClimbing && !m.climbing && transitionY === null) transitionY = m.y;
+  }
+  expect(transitionY).not.toBeNull();
+  expect(transitionY!).toBeLessThan(WORLD.floorY - 180); // berhenti di puncak, bukan teleport ke tanah
+  expect(m.y).toBe(WORLD.floorY);
+  expect(m.x).toBeLessThan(face); // berakhir di belakang dinding
+});

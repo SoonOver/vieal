@@ -2,7 +2,7 @@ import { Assets, Container, Graphics, Sprite, Text, Texture, TilingSprite } from
 import { ARCHER, ARROW, BRICK, CORE, DUST, ECONOMY, FX, GRID, MONSTERS, PALETTE, STRUCTURE, TECH, TORCHES, UI, WAVES, WORLD, type MonsterKind } from './config';
 import { BrickStore, type Brick, type StructureKind } from './entities/brick';
 import { makeMonster, spawnSchedule, stepMonster, type Monster, type MonsterEvent } from './entities/monster';
-import { arrowHits, archerTarget, spawnPlayerArrow, stepArrow, type Arrow } from './entities/arrow';
+import { arrowHits, arrowHitsBrick, archerTarget, spawnPlayerArrow, stepArrow, type Arrow } from './entities/arrow';
 import { PhysicsWorld, type BodyState } from './physics/world';
 import { classifySettle, crushDamage, DebrisPool, rubbleCells } from './systems/crush';
 import { newRun, startWave, endWave, hitCore, retryRun, research, type RunState, type Snapshot } from './core/run';
@@ -895,7 +895,11 @@ async function boot(): Promise<void> {
           }
         }
 
-        // arrows (substepped)
+        // arrows (substepped); bricks stop arrows cold
+        const brickHitboxes = store.all().map(b => {
+          const st = curStates.get(b.id);
+          return st ? { x: st.x, y: st.y, angle: st.angle } : { x: b.x, y: b.y, angle: b.angle };
+        });
         for (const a of arrows) {
           if (a.dead) continue;
           const dist = Math.hypot(a.vx, a.vy) * (1 / 60);
@@ -904,6 +908,12 @@ async function boot(): Promise<void> {
           for (let sIdx = 0; sIdx < subs && !a.dead; sIdx++) {
             stepArrow(a, sdt);
             if (a.y >= WORLD.floorY) { a.dead = true; break; }
+            if (arrowHitsBrick(a, brickHitboxes)) {
+              a.dead = true;
+              spawnParticles(a.x, a.y, 3, PALETTE.dust, 30, 0.25);
+              sfx('hit');
+              break;
+            }
             for (const m of monsters) {
               if (m.dead || a.hitIds.includes(m.id)) continue;
               if (arrowHits(a, m)) {

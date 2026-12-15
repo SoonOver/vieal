@@ -1,5 +1,10 @@
 # Vieal — Bata Punya Massa
 
+> **Status: v0.0.1 (alpha — belum fix).** Versi 1.1 ditunda sampai gate
+> rilis di `docs/product/PRD-vieal.md` §15.5 lulus (playtest, Firefox
+> desktop, fps headed). Nama versi sengaja kecil sampai permainan ini
+> benar-benar stabil dimainkan orang lain.
+
 Game browser 2D: susun kastil dari bata yang punya massa fisik, lalu tahan
 5 gelombang monster yang merobohkannya bata demi bata.
 

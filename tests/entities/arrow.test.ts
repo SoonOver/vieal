@@ -1,4 +1,4 @@
-import { spawnPlayerArrow, stepArrow, archerTarget } from '../../src/entities/arrow';
+import { spawnPlayerArrow, stepArrow, archerTarget, arrowHitsBrick } from '../../src/entities/arrow';
 
 test('panah manual 500px/s searah bidik', () => {
   const a = spawnPlayerArrow(100, 400, 200, 400);
@@ -23,4 +23,15 @@ test('stepArrow menambah gravitasi', () => {
   stepArrow(a, 0.1);
   expect(a.vy).toBeGreaterThan(vy0);
   expect(a.x).toBeGreaterThan(40);
+});
+test('panah menabrak bata di titiknya', () => {
+  const bricks = [{ x: 200, y: 400, angle: 0 }];
+  expect(arrowHitsBrick({ x: 205, y: 402 }, bricks)).toBe(true);
+  expect(arrowHitsBrick({ x: 220, y: 400 }, bricks)).toBe(false);
+  expect(arrowHitsBrick({ x: 200, y: 380 }, bricks)).toBe(false);
+});
+test('panah menabrak bata miring sesuai rotasinya', () => {
+  const bricks = [{ x: 200, y: 400, angle: Math.PI / 2 }];
+  expect(arrowHitsBrick({ x: 200, y: 407 }, bricks)).toBe(true); // vertical extent 8
+  expect(arrowHitsBrick({ x: 207, y: 400 }, bricks)).toBe(false); // horizontal extent only 4
 });
