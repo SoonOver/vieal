@@ -1,25 +1,31 @@
-import { ARCHER, ARROW } from '../config';
+import { ARCHER, ARROW, STRUCTURE } from '../config';
+
+export type ArrowFrom = 'archer' | 'player' | 'ballista';
 
 export interface Arrow {
   id: number;
   x: number; y: number; vx: number; vy: number;
-  from: 'archer' | 'player';
+  from: ArrowFrom;
   damage: number;
+  pierce: number;
+  hitIds: number[];
   age: number;
   dead: boolean;
 }
 
 let nextArrowId = 1;
 
-export function spawnPlayerArrow(x: number, y: number, aimX: number, aimY: number, from: 'archer' | 'player' = 'player'): Arrow {
+export function spawnPlayerArrow(x: number, y: number, aimX: number, aimY: number, from: ArrowFrom = 'player',
+  opts: { damage?: number; pierce?: number; speed?: number } = {}): Arrow {
   const dx = aimX - x, dy = aimY - y;
   const len = Math.hypot(dx, dy) || 1;
-  const speed = from === 'archer' ? ARCHER.arrowSpeed : ARROW.speed;
-  const damage = from === 'archer' ? ARCHER.damage : ARROW.damage;
+  const speed = opts.speed ?? (from === 'ballista' ? STRUCTURE.ballista.boltSpeed : from === 'archer' ? ARCHER.arrowSpeed : ARROW.speed);
+  const damage = opts.damage ?? (from === 'ballista' ? STRUCTURE.ballista.damage : from === 'archer' ? ARCHER.damage : ARROW.damage);
+  const pierce = opts.pierce ?? (from === 'ballista' ? STRUCTURE.ballista.pierce : 0);
   return {
     id: nextArrowId++, x, y,
     vx: (dx / len) * speed, vy: (dy / len) * speed,
-    from, damage, age: 0, dead: false,
+    from, damage, pierce, hitIds: [], age: 0, dead: false,
   };
 }
 

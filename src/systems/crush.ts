@@ -1,9 +1,9 @@
 import { BRICK, CRUSH, GRID, SETTLE, WORLD } from '../config';
 import { cellToWorld, type Cell } from '../core/grid';
 
-export function crushDamage(massKg: number, speed: number): number {
+export function crushDamage(massKg: number, speed: number, factor: number = CRUSH.factor, cap: number = CRUSH.cap): number {
   if (speed < CRUSH.minSpeed) return 0;
-  return Math.min(CRUSH.cap, massKg * speed * CRUSH.factor);
+  return Math.min(cap, massKg * speed * factor);
 }
 
 export class DebrisPool {
@@ -32,11 +32,12 @@ export function wrapAngle(a: number): number {
 
 export type SettleResult = { kind: 'brick'; cell: Cell } | { kind: 'rubble' } | { kind: 'gone' };
 
-export function classifySettle(x: number, y: number, angle: number, cell: Cell): SettleResult {
+export function classifySettle(x: number, y: number, angle: number, cell: Cell,
+  limits: { px: number; deg: number } = { px: SETTLE.maxOffsetPx, deg: SETTLE.maxAngleDeg }): SettleResult {
   const c = cellToWorld(cell);
   const dx = Math.abs(x - c.x), dy = Math.abs(y - c.y);
   const angDeg = Math.abs(wrapAngle(angle)) * 180 / Math.PI;
-  if (dx <= SETTLE.maxOffsetPx && dy <= SETTLE.maxOffsetPx && angDeg <= SETTLE.maxAngleDeg) {
+  if (dx <= limits.px && dy <= limits.px && angDeg <= limits.deg) {
     return { kind: 'brick', cell: { col: cell.col, row: cell.row } };
   }
   // rubble only if still inside build zone / above floor

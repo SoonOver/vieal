@@ -2,12 +2,14 @@ import { WORLD } from '../config';
 import { cellKey, cellsInLine, inBounds, type Cell } from './grid';
 import type { Phase } from './run';
 
-export type Mode = 'brick' | 'archer';
+export type Mode = 'brick' | 'archer' | 'spikes' | 'oil' | 'ballista';
 
 export type Command =
   | { type: 'place'; cells: Cell[] }
   | { type: 'remove'; cell: Cell }
   | { type: 'archer'; cell: Cell }
+  | { type: 'structure'; mode: Mode; cell: Cell }
+  | { type: 'toggleShop' }
   | { type: 'shoot'; x: number; y: number }
   | { type: 'repair' }
   | { type: 'startWave' }
@@ -19,7 +21,7 @@ export type Command =
 export function commandFor(button: 0 | 2, cell: Cell, phase: Phase, mode: Mode, onCore = false): Command {
   if (button === 2) {
     if (phase !== 'build') return { type: 'nothing' };
-    if (mode === 'archer') return { type: 'nothing' };
+    if (mode !== 'brick') return { type: 'nothing' };
     return { type: 'remove', cell };
   }
   // left button
@@ -27,6 +29,7 @@ export function commandFor(button: 0 | 2, cell: Cell, phase: Phase, mode: Mode, 
   if (phase !== 'build') return { type: 'nothing' };
   if (onCore) return { type: 'repair' };
   if (mode === 'archer') return { type: 'archer', cell };
+  if (mode !== 'brick') return { type: 'structure', mode, cell };
   return { type: 'place', cells: [cell] };
 }
 
@@ -34,6 +37,10 @@ export function commandForKey(key: string, phase: Phase): Command | null {
   switch (key) {
     case '1': return phase === 'build' ? { type: 'setMode', mode: 'brick' } : { type: 'nothing' };
     case '2': return phase === 'build' ? { type: 'setMode', mode: 'archer' } : { type: 'nothing' };
+    case '3': return phase === 'build' ? { type: 'setMode', mode: 'spikes' } : { type: 'nothing' };
+    case '4': return phase === 'build' ? { type: 'setMode', mode: 'oil' } : { type: 'nothing' };
+    case '5': return phase === 'build' ? { type: 'setMode', mode: 'ballista' } : { type: 'nothing' };
+    case 'b': case 'B': return phase === 'build' ? { type: 'toggleShop' } : { type: 'nothing' };
     case ' ': return phase === 'build' ? { type: 'startWave' } : { type: 'nothing' };
     case 'Escape': return phase === 'build' ? { type: 'setMode', mode: 'brick' } : { type: 'nothing' };
     case 'm': case 'M': return { type: 'toggleMute' };

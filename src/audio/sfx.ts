@@ -1,4 +1,4 @@
-export type SfxName = 'place' | 'remove' | 'arrow' | 'hit' | 'break' | 'core';
+export type SfxName = 'place' | 'remove' | 'arrow' | 'hit' | 'break' | 'core' | 'oil' | 'spike' | 'ballista' | 'research';
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -91,5 +91,9 @@ export function playSfx(name: SfxName, muted: boolean): void {
     case 'hit': noise(0.12, 0.30, 'lowpass', 400); osc('sine', 90, 60, 0.12, 0.18); break;
     case 'break': noise(0.25, 0.35, 'lowpass', 800); osc('sine', 60, 40, 0.25, 0.20); break;
     case 'core': osc('sawtooth', 110, 80, 0.4, 0.30, 'lowpass', 600); osc('square', 55, 45, 0.4, 0.18, 'lowpass', 600); break;
+    case 'oil': noise(0.35, 0.22, 'bandpass', 900, 0.8); osc('sine', 300, 120, 0.3, 0.1); break;
+    case 'spike': noise(0.08, 0.22, 'highpass', 2500); osc('square', 700, 500, 0.06, 0.12); break;
+    case 'ballista': noise(0.18, 0.3, 'bandpass', 500, 1.5); osc('sawtooth', 180, 90, 0.15, 0.15); break;
+    case 'research': osc('triangle', 523, 523, 0.12, 0.18); setTimeout(() => osc('triangle', 784, 784, 0.16, 0.18), 70); break;
   }
 }

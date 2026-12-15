@@ -1,4 +1,4 @@
-import { CORE, MONSTERS, SPAWN_X, WAVE_FIRST, WAVE_GAP, WAVES, WORLD, type MonsterKind } from '../config';
+import { CORE, MONSTERS, SPAWN_X, STRUCTURE, WAVE_FIRST, WAVE_GAP, WAVES, WORLD, type MonsterKind } from '../config';
 import { cellToWorld, type Cell } from '../core/grid';
 import type { Brick, BrickStore } from './brick';
 
@@ -19,6 +19,8 @@ export interface Monster {
   spawnTime: number;
   dead: boolean;
   hitFlash: number;
+  /** seconds of oil burn remaining */
+  burn: number;
 }
 
 export type MonsterEvent =
@@ -34,7 +36,7 @@ export function makeMonster(kind: MonsterKind, x: number, spawnTime = 0): Monste
   return {
     id: nextMonsterId++, kind, hp: s.hp, x, y: WORLD.floorY, vx: 0, vy: 0,
     attackTimer: 0, targetBrickId: null, climbing: false, climbBricks: 0,
-    stuckTimer: 0, lastX: x, spawnTime, dead: false, hitFlash: 0,
+    stuckTimer: 0, lastX: x, spawnTime, dead: false, hitFlash: 0, burn: 0,
   };
 }
 
@@ -99,6 +101,12 @@ export function stepMonster(mOrig: Monster, dt: number, bricks: BrickStore, core
   const events: MonsterEvent[] = [];
   if (m.dead) return events;
   m.hitFlash = Math.max(0, m.hitFlash - dt);
+  if (m.burn > 0) {
+    m.burn = Math.max(0, m.burn - dt);
+    m.hp -= STRUCTURE.oil.burnDps * dt;
+    m.hitFlash = Math.max(m.hitFlash, 0.05);
+    if (m.hp <= 0) return events; // main loop routes the kill through damageMonster
+  }
   m.attackTimer += dt;
 
   // stuck detection

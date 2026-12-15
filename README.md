@@ -19,7 +19,7 @@ Mode pengembangan:
 
 ```bash
 npm run dev           # http://localhost:5173
-npm test              # 55 uji (termasuk harness fisika headless)
+npm test              # 74 uji (termasuk harness fisika headless)
 npm run typecheck
 ```
 
@@ -34,6 +34,8 @@ URL khusus: `?stress` (336 bata + 40 monster untuk mengukur fps),
 | Deret bata | Drag kiri |
 | Hapus bata / bongkar puing | Klik kanan |
 | Mode pemanah | `2`, klik pada bata kosong |
+| Mode ranjau / minyak / balista | `3` / `4` / `5` (setelah riset) |
+| Bengkel teknologi | `B` atau tombol **BENGKEL** |
 | Mode bata | `1` |
 | Lepas panah | Klik kiri (tahan) saat gelombang |
 | Perbaiki inti | Klik raja saat fase bangun (2 bahan / 25 HP) |
@@ -43,15 +45,19 @@ URL khusus: `?stress` (336 bata + 40 monster untuk mengukur fps),
 ## Cara bermain
 
 1. Kamu punya 60 bahan. 1 bata = 1 bahan, pemanah = 15.
-2. Susun dinding di zona bangun. Bata yang tidak punya penopang akan jatuh
-   saat gelombang dimulai — itu disengaja dan bisa dilihat.
-3. Tekan **Mulai Gelombang**. Goblin memukul bata (3 pukulan), perusak
+2. Susun dinding di zona bangun. Bata baru harus menempel pada tanah atau
+   bata lain — yang melayang ditolak saat dibangun, bukan jatuh diam-diam.
+   Di atas bata teratas muncul parapet; di situlah struktur dipasang.
+3. Buka **Bengkel** (`B`) dan riset teknologi: bata batu, tambang, latihan
+   pemanah, ranjau, kuali minyak, timpa berat, balista, perekat. Detailnya
+   di `docs/tech/tech-tree.md`.
+4. Tekan **Mulai Gelombang**. Goblin memukul bata (3 pukulan), perusak
    menghancurkan satu bata per pukulan, pemanjat memanjat dinding.
-4. Bata yang jatuh menimpa monster memberi damage. Pemanah di atas dinding
+5. Bata yang jatuh menimpa monster memberi damage. Pemanah di atas dinding
    menembak otomatis; kamu juga bisa memanah manual.
-5. Monster yang lolos menyerang raja di belakang dinding. Raja 0 HP = kalah.
+6. Monster yang lolos menyerang raja di belakang dinding. Raja 0 HP = kalah.
    Habisi kelima gelombang = menang.
-6. Bata yang roboh dan miring menjadi **puing**: menetap, memblokir slot,
+7. Bata yang roboh dan miring menjadi **puing**: menetap, memblokir slot,
    hanya bisa dibongkar dengan klik kanan (tanpa refund).
 
 Setiap gelombang selesai memberi 12 × nomor gelombang bahan. Total bahan
@@ -90,7 +96,7 @@ Ukuran build: ~790 KB gzip total (JS + WASM Rapier).
 src/config.ts        semua angka gameplay (satu-satunya sumber)
 src/core/            grid, state machine run, input, loop
 src/entities/        bata, monster, pemanah, panah
-src/systems/         ekonomi, timpa/puing, settle
+src/systems/         ekonomi, timpa/puing, settle, teknologi, struktur, aturan bangun
 src/physics/         dunia Rapier (satu-satunya pemilik body)
 src/render/          Pixi app, sinkronisasi sprite, efek
 src/ui/ audio/ assets/ i18n.ts
@@ -103,6 +109,7 @@ public/tiles/        tileset kastil CC0 (RottingPixels)
 
 - `docs/product/PRD-vieal.md` — produk, fitur, jadwal, go-to-market
 - `docs/tech/mechanics-and-physics.md` — fisika & mekanik tingkat implementasi
+- `docs/tech/tech-tree.md` — pohon teknologi bengkel & struktur V2
 - `docs/tech/01-core.md`, `02-render-ui-audio.md` — core, render/UI/audio
 - `docs/art/art-direction.md` — monster, karakter, medan, lisensi aset
 - `docs/superpowers/plans/2026-12-16-vieal-castle.md` — rencana 14 task
