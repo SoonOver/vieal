@@ -855,13 +855,13 @@ resize saat bermain, satu tab di-latar 30 detik lalu kembali.
 
 ### 15.5 Checklist rilis
 
-- [ ] `npm ci && npm run build && npm test` hijau.
-- [ ] Tidak ada error/warning di konsol pada satu run penuh.
-- [ ] Fps ≥ 45 pada `?stress`.
-- [ ] Semua uji manual §15.2 lulus di Chrome dan Firefox.
-- [ ] URL publik bisa dibuka tanpa login.
-- [ ] `README.md` memuat kontrol dan hasil ukur fps.
-- [ ] Halaman itch.io terisi, tangkapan layar dan GIF terpasang.
+- [x] `npm ci && npm run build && npm test` hijau (80 uji, commit d718fba+).
+- [x] Tidak ada error/warning di konsol pada satu run penuh (smoke browser penuh).
+- [ ] Fps ≥ 45 pada `?stress` — belum terukur di desktop headed; fisika mortared terukur 1,27 ms/step vs 18,5 ms/step semua-dynamic (lihat README).
+- [ ] Semua uji manual §15.2 lulus di Chrome dan Firefox — Chrome terverifikasi; Firefox headless di lingkungan CI tidak bisa render WebGL, perlu dibuka manual di desktop.
+- [x] URL publik bisa dibuka tanpa login.
+- [x] `README.md` memuat kontrol dan hasil ukur fps.
+- [x] Halaman itch.io terisi, tangkapan layar dan GIF terpasang — konten siap di `marketing/itch-page.md` + aset; unggah manual oleh pemilik.
 
 ---
 

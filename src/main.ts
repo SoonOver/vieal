@@ -12,7 +12,7 @@ import { Loop } from './core/loop';
 import { createApp, loadGroundTiles } from './render/app';
 import { createSprites, brickVariant, type SpriteSet } from './assets/sprites';
 import { Shake, FloatingNumbers } from './render/juice';
-import { hudText } from './ui/hud';
+import { hudText, shareText } from './ui/hud';
 import { t, type Lang } from './i18n';
 import { playSfx, unlockAudio } from './audio/sfx';
 import { cellKey } from './core/grid';
@@ -166,6 +166,8 @@ async function boot(): Promise<void> {
   let schedule = spawnSchedule(0);
   let scheduleIdx = 0;
   let kills = 0;
+  let lastShareText = '';
+  let shareCopiedUntil = 0;
   let placedFirst = false;
   let tutorialArrowsLeft = lsGet('vieal.tutorialSeen') === '1' ? 0 : 3;
 
@@ -679,6 +681,8 @@ async function boot(): Promise<void> {
     ui.screens.statKills.text = `${t('stat_kills', lang)} ${kills}`;
     ui.screens.statTech.text = `${t('stat_tech', lang)} ${run.techs.size}/8`;
     ui.screens.retryBtnLabel.text = win ? t('btn_again', lang) : t('btn_retry', lang);
+    ui.screens.shareBtnLabel.text = t('btn_share', lang);
+    shareCopiedUntil = 0;
     ui.rootScreens.result.visible = true;
     sfx(win ? 'core' : 'break');
   }
@@ -1129,6 +1133,10 @@ async function boot(): Promise<void> {
       ui.hud.materials.style.fill = PALETTE.gold;
       flashUntil = 0; hudDirtyFlash = 0;
     }
+    if (shareCopiedUntil && performance.now() > shareCopiedUntil) {
+      ui.screens.shareBtnLabel.text = t('btn_share', lang);
+      shareCopiedUntil = 0;
+    }
     void hudDirtyFlash;
 
     // tutorial arrows pulse
@@ -1225,6 +1233,18 @@ async function boot(): Promise<void> {
       resetToSnapshot(snap);
     },
     onAgain: () => { fullReset(); run.phase = 'build'; },
+    onShare: () => {
+      lastShareText = shareText({
+        win: run.outcome === 'win', waveIndex: run.waveIndex,
+        bricks: store.count(), kills, tech: run.techs.size,
+      }, lang);
+      try {
+        if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(lastShareText);
+      } catch { /* clipboard unavailable: label still confirms the text */ }
+      ui.screens.shareBtnLabel.text = t('btn_copied', lang);
+      shareCopiedUntil = performance.now() + 1600;
+      sfx('research');
+    },
     onFreeBuild: () => {
       fullReset();
       freeBuild = true;
@@ -1283,7 +1303,7 @@ async function boot(): Promise<void> {
     onVisibility: (hidden) => { if (hidden) firing = false; },
   });
   loop.start();
-  (window as unknown as { __vieal: unknown }).__vieal = { getRun: () => run, getStore: () => store, getMonsters: () => monsters, getSpikes: () => spikes, phys, app };
+  (window as unknown as { __vieal: unknown }).__vieal = { getRun: () => run, getStore: () => store, getMonsters: () => monsters, getSpikes: () => spikes, getLastShare: () => lastShareText, phys, app };
 }
 
 function showError(msg: string): void {
@@ -1443,7 +1463,7 @@ interface UIRefs {
     cards: Array<{ id: TechId; gfx: Graphics; name: Text; desc: Text; tier: Text; price: Text; status: Text }>;
     materials: Text;
   };
-  screens: { resultTitle: Text; statWave: Text; statBricks: Text; statKills: Text; statTech: Text; retryBtnLabel: Text };
+  screens: { resultTitle: Text; statWave: Text; statBricks: Text; statKills: Text; statTech: Text; retryBtnLabel: Text; shareBtnLabel: Text };
   rootScreens: { menu: Container; tutorial: Container; result: Container; workshop: Container };
   tutorialHint: Text;
   debugText: Text;
@@ -1603,7 +1623,7 @@ function buildUI(parent: Container, lang: Lang): UIRefs {
   // ---- result screen ----
   const result = new Container();
   let resultTitleRef: Text;
-  let statWaveRef: Text, statBricksRef: Text, statKillsRef: Text, statTechRef: Text, retryLabelRef: Text;
+  let statWaveRef: Text, statBricksRef: Text, statKillsRef: Text, statTechRef: Text, retryLabelRef: Text, shareLabelRef: Text;
   {
     const dim = new Graphics(); dim.rect(0, 0, 960, 540).fill({ color: 0x0d0b12, alpha: 0.72 });
     result.addChild(dim);
@@ -1624,6 +1644,10 @@ function buildUI(parent: Container, lang: Lang): UIRefs {
     const free = buttonRect(380, 364, 200, 40, t('btn_free', lang), 13);
     free.root.name = 'resultFree';
     result.addChild(free.root);
+    const share = buttonRect(380, 412, 200, 36, t('btn_share', lang), 12);
+    share.root.name = 'resultShare';
+    shareLabelRef = share.label;
+    result.addChild(share.root);
     result.visible = false;
   }
   parent.addChild(result);
@@ -1683,7 +1707,7 @@ function buildUI(parent: Container, lang: Lang): UIRefs {
       archerPrice: archerBtnMade.price, spikesPrice: spikesBtnMade.price, oilPrice: oilBtnMade.price, ballistaPrice: ballistaBtnMade.price,
     },
     workshop: { cards: workshopCards, materials: workshopMaterialsRef! },
-    screens: { resultTitle: resultTitleRef!, statWave: statWaveRef!, statBricks: statBricksRef!, statKills: statKillsRef!, statTech: statTechRef!, retryBtnLabel: retryLabelRef! },
+    screens: { resultTitle: resultTitleRef!, statWave: statWaveRef!, statBricks: statBricksRef!, statKills: statKillsRef!, statTech: statTechRef!, retryBtnLabel: retryLabelRef!, shareBtnLabel: shareLabelRef! },
     rootScreens: { menu, tutorial, result, workshop },
     tutorialHint,
     debugText,
@@ -1693,7 +1717,7 @@ function buildUI(parent: Container, lang: Lang): UIRefs {
 }
 
 type UiButtonId =
-  | 'menuStart' | 'tutorialOk' | 'resultRetry' | 'resultFree'
+  | 'menuStart' | 'tutorialOk' | 'resultRetry' | 'resultFree' | 'resultShare'
   | 'modeBrick' | 'modeArcher' | 'modeSpikes' | 'modeOil' | 'modeBallista'
   | 'startWave' | 'repair' | 'mute' | 'shopOpen' | 'shopClose' | 'shopBlock'
   | 'tech_masonry' | 'tech_quarry' | 'tech_drill' | 'tech_spikes' | 'tech_oil' | 'tech_heavy' | 'tech_ballista' | 'tech_mortar'
@@ -1722,6 +1746,7 @@ function hitTestUI(p: { x: number; y: number }, ui: UIRefs, phase: string): UiBu
   if (ui.rootScreens.result.visible) {
     if (inRect(360, 312, 240, 44)) return 'resultRetry';
     if (inRect(380, 364, 200, 40)) return 'resultFree';
+    if (inRect(380, 412, 200, 36)) return 'resultShare';
     return null;
   }
   if (ui.rootScreens.tutorial.visible) {
@@ -1773,6 +1798,7 @@ interface InputDeps {
   onTutorialOk: () => void;
   onRetry: () => void;
   onAgain: () => void;
+  onShare: () => void;
   onFreeBuild: () => void;
   onToggleMute: () => void;
   onToggleMotion: () => void;
@@ -1809,6 +1835,7 @@ function setupInput(canvas: HTMLCanvasElement, d: InputDeps): void {
       return;
     }
     if (uiHit === 'resultFree') { d.onFreeBuild(); return; }
+    if (uiHit === 'resultShare') { d.onShare(); return; }
     if (uiHit === 'modeBrick') { d.setMode('brick'); return; }
     if (uiHit === 'modeArcher') { d.setMode('archer'); return; }
     if (uiHit === 'modeSpikes') { d.setMode('spikes'); return; }

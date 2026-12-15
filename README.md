@@ -84,13 +84,20 @@ bukan tebakan — lihat `docs/tech/mechanics-and-physics.md` §16 dan uji
 
 Target: 60 fps, minimum 45 fps pada `?stress` (336 bata + 40 monster).
 
-Di lingkungan headless CI (SwiftShader software rendering), menu kosong
-saja hanya ~34 fps dan mode stres ~7 fps — angka itu mengukur software
-rasterizer, bukan GPU. Ukur di mesin nyata dengan membuka `?stress` dan
-DevTools Performance; bila di bawah 45 fps, turunkan `BRICK.cap` di
-`src/config.ts` (350 → 250).
+Catatan penting: sejak sistem mortared, gameplay nyata jauh lebih ringan
+daripada mode `?stress`. Terukur headless (Rapier saja, 600 step):
+336 bata fixed (mortared) + 12 dynamic = **1,27 ms/step**, sedangkan
+336 bata dynamic sekaligus (persis mode `?stress`) = **18,5 ms/step** —
+di atas anggaran frame 16,67 ms. Jadi angka fps `?stress` adalah kasus
+terburuk yang sengaja dilepas semua bata; permainan biasa hanya
+melepas bata yang kehilangan penopang.
 
-Ukuran build: ~790 KB gzip total (JS + WASM Rapier).
+fps rAF di browser headless tidak representatif (rendering maupun
+presentasi headless tidak sama dengan jendela desktop), jadi ukur fps
+akhir di mesin nyata dengan membuka `?stress` dan DevTools; bila di
+bawah 45 fps, turunkan `BRICK.cap` di `src/config.ts` (350 → 250).
+
+Ukuran build: ~800 KB gzip total (JS + WASM Rapier).
 
 ## Struktur
 
