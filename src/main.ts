@@ -13,6 +13,7 @@ import { createApp, loadGroundTiles } from './render/app';
 import { createSprites, brickVariant, type SpriteSet } from './assets/sprites';
 import { Shake, FloatingNumbers } from './render/juice';
 import { hudText, shareText } from './ui/hud';
+import { serializeSave, parseSave } from './systems/save';
 import { t, type Lang } from './i18n';
 import { playSfx, unlockAudio } from './audio/sfx';
 import { cellKey } from './core/grid';
@@ -168,6 +169,9 @@ async function boot(): Promise<void> {
   let kills = 0;
   let lastShareText = '';
   let shareCopiedUntil = 0;
+  let imageSavedUntil = 0;
+  let paused = false;
+  let saveSig = '';
   let placedFirst = false;
   let tutorialArrowsLeft = lsGet('vieal.tutorialSeen') === '1' ? 0 : 3;
 
@@ -281,6 +285,11 @@ async function boot(): Promise<void> {
     ui.hud.shopBtnGfx.rect(0, 0, UI.shopW, UI.shopH)
       .fill(shopOpen ? 0x5d4a2f : 0x1c1a28)
       .stroke({ width: 2, color: shopOpen ? PALETTE.gold : PALETTE.fog });
+    ui.hud.pauseBtnLabel.text = paused ? t('btn_resume', lang) : t('btn_pause', lang);
+    ui.hud.pauseBtnGfx.clear();
+    ui.hud.pauseBtnGfx.rect(0, 0, UI.pauseW, UI.shopH)
+      .fill(paused ? 0x5d4a2f : 0x1c1a28)
+      .stroke({ width: 2, color: paused ? PALETTE.gold : PALETTE.fog });
     ui.hud.startBtnGfx.clear();
     const enabled = run.phase === 'build' && (placedFirst || freeBuild);
     ui.hud.startBtnGfx
@@ -289,9 +298,79 @@ async function boot(): Promise<void> {
       .stroke({ width: 2, color: enabled ? PALETTE.gold : PALETTE.stone });
     ui.hud.startBtnGfx.position.set(UI.startX, UI.startY);
     ui.hud.startBtnLabel.position.set(UI.startX + UI.startW / 2, UI.startY + 12);
+    saveRun();
   }
 
   function sfx(name: Parameters<typeof playSfx>[0]): void { playSfx(name, muted); }
+
+  /** Persist the build-phase run so a reload can resume it from the menu. */
+  function saveRun(): void {
+    if (run.phase !== 'build') return;
+    const sig = `${run.waveIndex}|${run.coreHp}|${run.economy.materials}|${run.techs.size}|${store.count()}|${spikes.length}`;
+    if (sig === saveSig) return;
+    saveSig = sig;
+    try {
+      lsSet('vieal.save', serializeSave({
+        waveIndex: run.waveIndex, coreHp: run.coreHp,
+        materials: run.economy.materials, techs: [...run.techs],
+        bricks: store.snapshot(),
+        spikes: spikes.map(s => ({ cell: { ...s.cell }, uses: s.uses })),
+      }));
+    } catch { /* storage full/blocked: resume unavailable this session */ }
+  }
+
+  function clearSave(): void {
+    saveSig = '';
+    try { localStorage.removeItem('vieal.save'); } catch { /* noop */ }
+  }
+
+  function loadSaveRun(): void {
+    const raw = lsGet('vieal.save');
+    if (!raw) return;
+    const data = parseSave(raw);
+    if (!data) return;
+    fullReset();
+    run.waveIndex = data.waveIndex;
+    run.coreHp = data.coreHp;
+    run.economy.materials = data.materials;
+    run.techs = new Set(data.techs);
+    run.phase = 'build';
+    store.restore(data.bricks.map(b => ({
+      ...b, maxHp: b.maxHp || 100, structure: b.structure ?? null, blockedCells: b.blockedCells ?? [],
+    })));
+    for (const b of store.all()) {
+      if (b.kind === 'brick' && b.cell) {
+        const w = cellToWorld(b.cell);
+        b.x = w.x; b.y = w.y;
+        phys.addBrick(b.id, w.x, w.y, true);
+      } else {
+        phys.addBrick(b.id, b.x, b.y, true);
+      }
+      if (b.structure) archerTimers.set(b.id, 0);
+      brickSpriteFor(b);
+    }
+    refreshAllBrickSprites();
+    for (const sp of data.spikes) {
+      const spike = makeSpike(nextSpikeId++, sp.cell);
+      spike.uses = sp.uses;
+      spikes.push(spike);
+      syncSpikeSprite(spike);
+    }
+    placedFirst = store.count() > 0;
+    shopOpen = false;
+    paused = false;
+    saveSig = '';
+    ui.rootScreens.menu.visible = false;
+    refreshWorkshop();
+    refreshHud();
+  }
+
+  function togglePause(): void {
+    if (run.phase !== 'build' && run.phase !== 'wave') return;
+    paused = !paused;
+    if (paused) firing = false;
+    refreshHud();
+  }
 
   function refreshWorkshop(): void {
     for (const card of ui.workshop.cards) {
@@ -634,6 +713,7 @@ async function boot(): Promise<void> {
     run = startWave(run, store.snapshot());
     waveSnapshotSpikes = spikes.map(s => ({ ...s, cell: { ...s.cell } }));
     shopOpen = false;
+    paused = false;
     monsters = [];
     arrows = [];
     waveTime = 0;
@@ -682,7 +762,9 @@ async function boot(): Promise<void> {
     ui.screens.statTech.text = `${t('stat_tech', lang)} ${run.techs.size}/8`;
     ui.screens.retryBtnLabel.text = win ? t('btn_again', lang) : t('btn_retry', lang);
     ui.screens.shareBtnLabel.text = t('btn_share', lang);
+    ui.screens.imageBtnLabel.text = t('btn_image', lang);
     shareCopiedUntil = 0;
+    imageSavedUntil = 0;
     ui.rootScreens.result.visible = true;
     sfx(win ? 'core' : 'break');
   }
@@ -738,6 +820,7 @@ async function boot(): Promise<void> {
     spikeSprites.clear();
     spikes = []; waveSnapshotSpikes = [];
     archerTimers.clear(); shopOpen = false; mode = 'brick';
+    paused = false; clearSave();
     store.clear();
     debrisItems.forEach(d => { d.spr.visible = false; });
     debrisItems.length = 0; debrisPool.clear();
@@ -1147,6 +1230,14 @@ async function boot(): Promise<void> {
       ui.screens.shareBtnLabel.text = t('btn_share', lang);
       shareCopiedUntil = 0;
     }
+    if (imageSavedUntil && performance.now() > imageSavedUntil) {
+      ui.screens.imageBtnLabel.text = t('btn_image', lang);
+      imageSavedUntil = 0;
+    }
+    if (paused) {
+      ui.hud.banner.text = t('paused_banner', lang);
+      ui.hud.banner.visible = run.phase === 'build' || run.phase === 'wave';
+    }
     void hudDirtyFlash;
 
     // tutorial arrows pulse
@@ -1213,6 +1304,28 @@ async function boot(): Promise<void> {
     },
     isShopOpen: () => shopOpen,
     onBuyTech: (id) => buyTechHandler(id),
+    onTogglePause: () => togglePause(),
+    onToggleLang: () => {
+      lsSet('vieal.lang', lang === 'id' ? 'en' : 'id');
+      location.reload();
+    },
+    onContinue: () => loadSaveRun(),
+    onShareImage: () => {
+      try {
+        app.renderer.render(app.stage);
+        canvas.toBlob(blob => {
+          if (!blob) return;
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'vieal-hasil.png';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        }, 'image/png');
+      } catch { /* capture unavailable in this browser */ }
+      ui.screens.imageBtnLabel.text = t('btn_saved', lang);
+      imageSavedUntil = performance.now() + 1600;
+      sfx('research');
+    },
     repair: () => {
       if (run.phase !== 'build') return;
       const before = run.coreHp;
@@ -1300,7 +1413,9 @@ async function boot(): Promise<void> {
     for (let i = 0; i < 40; i++) monsters.push(makeMonster('goblin', 700 + i * 6));
     run.phase = 'wave';
     schedule = []; scheduleIdx = 0;
-    phys.unfreezeAll();
+    // Realistic stress: left half stays mortared, right half is released
+    // as in a mass collapse — the gameplay worst case, not 336 free bodies.
+    phys.unfreezeOnly(store.all().filter(b => b.cell && b.cell.col >= 16).map(b => b.id));
     refreshHud();
   }
 
@@ -1308,9 +1423,14 @@ async function boot(): Promise<void> {
   if (run.phase === 'menu') ui.rootScreens.menu.visible = true;
 
   const loop = new Loop({
-    fixedUpdate: (tick) => { lastTick = tick; fixedUpdate(tick); },
+    fixedUpdate: (tick) => { lastTick = tick; if (!paused) fixedUpdate(tick); },
     render: (alpha, dt) => render(alpha, dt),
-    onVisibility: (hidden) => { if (hidden) firing = false; },
+    onVisibility: (hidden) => {
+      if (hidden) {
+        firing = false;
+        if (run.phase === 'wave') paused = true;
+      }
+    },
   });
   loop.start();
   (window as unknown as { __vieal: unknown }).__vieal = { getRun: () => run, getStore: () => store, getMonsters: () => monsters, getSpikes: () => spikes, getLastShare: () => lastShareText, phys, app };
@@ -1464,6 +1584,7 @@ interface UIRefs {
     materials: Text; bricks: Text; coreVal: Text; wave: Text; coreBar: Graphics;
     startBtnGfx: Graphics; startBtnLabel: Text; banner: Text; bannerUntil: number; muteLabel: Text;
     ghostReason: Text; shopBtnGfx: Graphics; shopBtnLabel: Text;
+    pauseBtnGfx: Graphics; pauseBtnLabel: Text; langBtnGfx: Graphics; langBtnLabel: Text;
   };
   toolbar: {
     brickBtn: Container; archerBtn: Container; spikesBtn: Container; oilBtn: Container; ballistaBtn: Container;
@@ -1473,7 +1594,7 @@ interface UIRefs {
     cards: Array<{ id: TechId; gfx: Graphics; name: Text; desc: Text; tier: Text; price: Text; status: Text }>;
     materials: Text;
   };
-  screens: { resultTitle: Text; statWave: Text; statBricks: Text; statKills: Text; statTech: Text; retryBtnLabel: Text; shareBtnLabel: Text };
+  screens: { resultTitle: Text; statWave: Text; statBricks: Text; statKills: Text; statTech: Text; retryBtnLabel: Text; shareBtnLabel: Text; imageBtnLabel: Text };
   rootScreens: { menu: Container; tutorial: Container; result: Container; workshop: Container };
   tutorialHint: Text;
   debugText: Text;
@@ -1538,6 +1659,23 @@ function buildUI(parent: Container, lang: Lang): UIRefs {
   shopBtnLabel.position.set(UI.shopX + UI.shopW / 2, UI.shopY + 9);
   hudRoot.addChild(shopBtnLabel);
 
+  const pauseBtnGfx = new Graphics();
+  pauseBtnGfx.position.set(UI.pauseX, UI.shopY);
+  hudRoot.addChild(pauseBtnGfx);
+  const pauseBtnLabel = makeText(t('btn_pause', lang), 12, PALETTE.light);
+  pauseBtnLabel.anchor.set(0.5, 0);
+  pauseBtnLabel.position.set(UI.pauseX + UI.pauseW / 2, UI.shopY + 9);
+  hudRoot.addChild(pauseBtnLabel);
+
+  const langBtnGfx = new Graphics();
+  langBtnGfx.rect(0, 0, UI.langW, UI.shopH).fill(0x1c1a28).stroke({ width: 2, color: PALETTE.fog });
+  langBtnGfx.position.set(UI.langX, UI.shopY);
+  hudRoot.addChild(langBtnGfx);
+  const langBtnLabel = makeText(lang.toUpperCase(), 12, PALETTE.light);
+  langBtnLabel.anchor.set(0.5, 0);
+  langBtnLabel.position.set(UI.langX + UI.langW / 2, UI.shopY + 9);
+  hudRoot.addChild(langBtnLabel);
+
   const banner = makeText('', 16, PALETTE.light);
   banner.anchor.set(0.5, 0); banner.position.set(480, 80); banner.visible = false;
   hudRoot.addChild(banner);
@@ -1596,6 +1734,10 @@ function buildUI(parent: Container, lang: Lang): UIRefs {
     const btn = buttonRect(350, 270, 260, 48, t('menu_start', lang), 16);
     btn.root.name = 'menuStart';
     menu.addChild(btn.root);
+    const cont = buttonRect(350, 330, 260, 44, t('btn_continue', lang), 14);
+    cont.root.name = 'menuContinue';
+    cont.root.visible = !!lsGet('vieal.save');
+    menu.addChild(cont.root);
     const ver = makeText(t('menu_version', lang), 11, PALETTE.stone);
     centreText(ver, 480); ver.y = 520;
     menu.addChild(ver);
@@ -1633,7 +1775,7 @@ function buildUI(parent: Container, lang: Lang): UIRefs {
   // ---- result screen ----
   const result = new Container();
   let resultTitleRef: Text;
-  let statWaveRef: Text, statBricksRef: Text, statKillsRef: Text, statTechRef: Text, retryLabelRef: Text, shareLabelRef: Text;
+  let statWaveRef: Text, statBricksRef: Text, statKillsRef: Text, statTechRef: Text, retryLabelRef: Text, shareLabelRef: Text, imageLabelRef: Text;
   {
     const dim = new Graphics(); dim.rect(0, 0, 960, 540).fill({ color: 0x0d0b12, alpha: 0.72 });
     result.addChild(dim);
@@ -1658,6 +1800,10 @@ function buildUI(parent: Container, lang: Lang): UIRefs {
     share.root.name = 'resultShare';
     shareLabelRef = share.label;
     result.addChild(share.root);
+    const image = buttonRect(380, 456, 200, 36, t('btn_image', lang), 12);
+    image.root.name = 'resultImage';
+    imageLabelRef = image.label;
+    result.addChild(image.root);
     result.visible = false;
   }
   parent.addChild(result);
@@ -1711,13 +1857,13 @@ function buildUI(parent: Container, lang: Lang): UIRefs {
   parent.addChild(workshop);
 
   return {
-    hud: { materials, bricks, coreVal, wave, coreBar, startBtnGfx, startBtnLabel, banner, bannerUntil: 0, muteLabel, ghostReason, shopBtnGfx, shopBtnLabel },
+    hud: { materials, bricks, coreVal, wave, coreBar, startBtnGfx, startBtnLabel, banner, bannerUntil: 0, muteLabel, ghostReason, shopBtnGfx, shopBtnLabel, pauseBtnGfx, pauseBtnLabel, langBtnGfx, langBtnLabel },
     toolbar: {
       brickBtn: brickBtnMade.root, archerBtn: archerBtnMade.root, spikesBtn: spikesBtnMade.root, oilBtn: oilBtnMade.root, ballistaBtn: ballistaBtnMade.root,
       archerPrice: archerBtnMade.price, spikesPrice: spikesBtnMade.price, oilPrice: oilBtnMade.price, ballistaPrice: ballistaBtnMade.price,
     },
     workshop: { cards: workshopCards, materials: workshopMaterialsRef! },
-    screens: { resultTitle: resultTitleRef!, statWave: statWaveRef!, statBricks: statBricksRef!, statKills: statKillsRef!, statTech: statTechRef!, retryBtnLabel: retryLabelRef!, shareBtnLabel: shareLabelRef! },
+    screens: { resultTitle: resultTitleRef!, statWave: statWaveRef!, statBricks: statBricksRef!, statKills: statKillsRef!, statTech: statTechRef!, retryBtnLabel: retryLabelRef!, shareBtnLabel: shareLabelRef!, imageBtnLabel: imageLabelRef! },
     rootScreens: { menu, tutorial, result, workshop },
     tutorialHint,
     debugText,
@@ -1730,6 +1876,7 @@ type UiButtonId =
   | 'menuStart' | 'tutorialOk' | 'resultRetry' | 'resultFree' | 'resultShare'
   | 'modeBrick' | 'modeArcher' | 'modeSpikes' | 'modeOil' | 'modeBallista'
   | 'startWave' | 'repair' | 'mute' | 'shopOpen' | 'shopClose' | 'shopBlock'
+  | 'togglePause' | 'toggleLang' | 'menuContinue' | 'resultImage'
   | 'tech_masonry' | 'tech_quarry' | 'tech_drill' | 'tech_spikes' | 'tech_oil' | 'tech_heavy' | 'tech_ballista' | 'tech_mortar'
   | null;
 
@@ -1757,6 +1904,7 @@ function hitTestUI(p: { x: number; y: number }, ui: UIRefs, phase: string): UiBu
     if (inRect(360, 312, 240, 44)) return 'resultRetry';
     if (inRect(380, 364, 200, 40)) return 'resultFree';
     if (inRect(380, 412, 200, 36)) return 'resultShare';
+    if (inRect(380, 456, 200, 36)) return 'resultImage';
     return null;
   }
   if (ui.rootScreens.tutorial.visible) {
@@ -1765,8 +1913,11 @@ function hitTestUI(p: { x: number; y: number }, ui: UIRefs, phase: string): UiBu
   }
   if (ui.rootScreens.menu.visible) {
     if (inRect(350, 270, 260, 48)) return 'menuStart';
+    if (inRect(350, 330, 260, 44) && lsGet('vieal.save')) return 'menuContinue';
     return null;
   }
+  if ((phase === 'build' || phase === 'wave') && inRect(UI.pauseX, UI.shopY, UI.pauseW, UI.shopH)) return 'togglePause';
+  if (inRect(UI.langX, UI.shopY, UI.langW, UI.shopH)) return 'toggleLang';
   if (phase === 'build') {
     const btnX = (n: number) => UI.toolbarX + n * (UI.buttonW + UI.buttonGap);
     if (inRect(btnX(0), UI.toolbarY, UI.buttonW, UI.buttonH)) return 'modeBrick';
@@ -1798,6 +1949,10 @@ interface InputDeps {
   structureAt: (cell: Cell, mode: Mode) => void;
   getSpikes: () => Spike[];
   onToggleShop: () => void;
+  onTogglePause: () => void;
+  onToggleLang: () => void;
+  onContinue: () => void;
+  onShareImage: () => void;
   isShopOpen: () => boolean;
   onBuyTech: (id: TechId) => void;
   repair: () => void;
@@ -1852,6 +2007,10 @@ function setupInput(canvas: HTMLCanvasElement, d: InputDeps): void {
     if (uiHit === 'modeOil') { d.setMode('oil'); return; }
     if (uiHit === 'modeBallista') { d.setMode('ballista'); return; }
     if (uiHit === 'shopOpen' || uiHit === 'shopClose') { d.onToggleShop(); return; }
+    if (uiHit === 'togglePause') { d.onTogglePause(); return; }
+    if (uiHit === 'toggleLang') { d.onToggleLang(); return; }
+    if (uiHit === 'menuContinue') { d.onContinue(); return; }
+    if (uiHit === 'resultImage') { d.onShareImage(); return; }
     if (uiHit === 'shopBlock') return;
     if (uiHit && uiHit.startsWith('tech_')) { d.onBuyTech(uiHit.slice(5) as TechId); return; }
     if (uiHit === 'startWave') { d.startWave(); return; }
@@ -1959,6 +2118,7 @@ function setupInput(canvas: HTMLCanvasElement, d: InputDeps): void {
     if (!cmd) return;
     if (cmd.type === 'setMode') d.setMode(cmd.mode);
     else if (cmd.type === 'toggleShop') d.onToggleShop();
+    else if (cmd.type === 'togglePause') d.onTogglePause();
     else if (cmd.type === 'startWave') d.startWave();
     else if (cmd.type === 'toggleMute') d.onToggleMute();
     else if (cmd.type === 'toggleMotion') d.onToggleMotion();

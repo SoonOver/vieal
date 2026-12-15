@@ -112,6 +112,8 @@ export const UI = {
   toolbarX: 12, toolbarY: 492, buttonW: 104, buttonH: 44, buttonGap: 6,
   startX: 696, startY: 492, startW: 240, startH: 40,
   shopX: 520, shopY: 12, shopW: 104, shopH: 34,
+  pauseX: 632, pauseW: 88,
+  langX: 728, langW: 80,
   workshop: {
     x: 68, y: 54, w: 824, h: 432,
     cardW: 188, cardH: 150, gap: 10, cardY: 118, rowGap: 8,

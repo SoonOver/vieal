@@ -1,4 +1,4 @@
-import { commandFor, planDrag, screenToWorld } from '../../src/core/input';
+import { commandFor, commandForKey, planDrag, screenToWorld } from '../../src/core/input';
 
 test('klik kanan saat wave -> nothing', () => {
   expect(commandFor(2, { col: 1, row: 1 }, 'wave', 'brick').type).toBe('nothing');
@@ -28,4 +28,13 @@ test('screenToWorld letterbox horizontal', () => {
   const rect = { width: 2400, height: 1080, left: 0, top: 0 } as DOMRect;
   // scale=min(2400/1920,1)=1, offsetX=240 -> x=240 maps to world 0
   expect(screenToWorld(240, 540, rect, 1920, 1080)).toEqual({ x: 0, y: 270 });
+});
+test('tombol P adalah jeda', () => {
+  expect(commandForKey('p', 'wave')?.type).toBe('togglePause');
+  expect(commandForKey('P', 'build')?.type).toBe('togglePause');
+});
+test('tombol 3/4/5 memilih mode struktur', () => {
+  expect(commandForKey('3', 'build')).toEqual({ type: 'setMode', mode: 'spikes' });
+  expect(commandForKey('4', 'build')).toEqual({ type: 'setMode', mode: 'oil' });
+  expect(commandForKey('5', 'build')).toEqual({ type: 'setMode', mode: 'ballista' });
 });

@@ -10,6 +10,7 @@ export type Command =
   | { type: 'archer'; cell: Cell }
   | { type: 'structure'; mode: Mode; cell: Cell }
   | { type: 'toggleShop' }
+  | { type: 'togglePause' }
   | { type: 'shoot'; x: number; y: number }
   | { type: 'repair' }
   | { type: 'startWave' }
@@ -41,6 +42,7 @@ export function commandForKey(key: string, phase: Phase): Command | null {
     case '4': return phase === 'build' ? { type: 'setMode', mode: 'oil' } : { type: 'nothing' };
     case '5': return phase === 'build' ? { type: 'setMode', mode: 'ballista' } : { type: 'nothing' };
     case 'b': case 'B': return phase === 'build' ? { type: 'toggleShop' } : { type: 'nothing' };
+    case 'p': case 'P': return (phase === 'build' || phase === 'wave') ? { type: 'togglePause' } : { type: 'nothing' };
     case ' ': return phase === 'build' ? { type: 'startWave' } : { type: 'nothing' };
     case 'Escape': return phase === 'build' ? { type: 'setMode', mode: 'brick' } : { type: 'nothing' };
     case 'm': case 'M': return { type: 'toggleMute' };

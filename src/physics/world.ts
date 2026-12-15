@@ -17,7 +17,10 @@ export class PhysicsWorld {
     // Field names differ across minor versions; set defensively.
     const set = (obj: Record<string, unknown>, key: string, val: number) => { if (key in obj) obj[key] = val; };
     const rec = ip as unknown as Record<string, unknown>;
-    set(rec, 'numSolverIterations', 8);
+    // 4 iterations: mortared gameplay is mostly fixed bodies anyway, and
+    // mass-release cascades stay cheaper; the 5x8 dynamic drift test in
+    // tests/physics/stability.test.ts guards the stability budget.
+    set(rec, 'numSolverIterations', 4);
     set(rec, 'numAdditionalFrictionIterations', 4);
     set(rec, 'numInternalPgsIterations', 1);
     set(rec, 'allowedLinearError', 0.001);
