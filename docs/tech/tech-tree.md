@@ -44,10 +44,17 @@ di fase bangun kembali penuh (6 bahan).
 
 ## Aturan bangun V2
 
-- Bata baru wajib punya penopang: di tanah, atau menempel bata di kiri,
-  kanan, atau bawahnya (`systems/build.ts`). Yang melayang ditolak dengan
-  pesan alasan di dekat kursor — sebelumnya bata melayang diam-diam lalu
-  jatuh saat gelombang mulai.
+- Bata baru wajib bertumpu: di tanah, di atas bata lain, atau sebagai
+  kunci lengkung antara dua bata (`systems/build.ts` `hasSupport`).
+  Kantilever satu sisi ditolak dengan pesan alasan — sebelumnya bata
+  seperti itu lolos lalu jatuh saat gelombang mulai.
+- Selama gelombang, bata yang tertopang secara struktur tetap `fixed`
+  (mortared); hanya bata tak tertopang dan puing yang dynamic. Begitu
+  monster menghancurkan sebuah bata, graf penopang dihitung ulang
+  (`supportedBrickIds`) dan bata yang kehilangan tumpuan langsung
+  dilepas ke fisika: jatuh, menimpa, jadi puing. Dinding yang dibangun
+  benar tidak pernah bergeser/runtuh sendiri (sebelumnya tumpukan
+  ≥10 bata drift 8–41 px pada solver Rapier murni).
 - Bata teratas setiap kolom digambar parapet (merlon), kecuali bila ada
   struktur di atasnya.
 - Drag tetap bekerja bertahap: sel yang ditempatkan berurutan memberi

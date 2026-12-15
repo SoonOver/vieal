@@ -46,3 +46,22 @@ test('step akumulator maks 5', async () => {
   expect(w.step(0.5)).toBe(5);
   w.destroy();
 }, 30000);
+
+test('unfreezeOnly melepas hanya body terpilih; yang lain tetap diam', async () => {
+  const w = await PhysicsWorld.create();
+  // mortared column of 14 (would creep/collapse if fully dynamic)
+  for (let row = 0; row < 14; row++) w.addBrick(row, 200, 476 - row * 8, true);
+  w.addBrick(99, 400, 476 - 3 * 8, true); // floating body, released below
+  const y99 = w.states().get(99)!.y;
+  expect(w.isFixed(3)).toBe(true);
+  w.unfreezeOnly([99]);
+  expect(w.isFixed(3)).toBe(true);
+  expect(w.isFixed(99)).toBe(false);
+  for (let i = 0; i < 300; i++) w.step(1 / 60);
+  for (let row = 0; row < 14; row++) {
+    const s = w.states().get(row)!;
+    expect(Math.hypot(s.x - 200, s.y - (476 - row * 8))).toBeLessThan(0.5);
+  }
+  expect(w.states().get(99)!.y).toBeGreaterThan(y99 + 10); // released body fell
+  w.destroy();
+}, 30000);

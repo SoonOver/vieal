@@ -17,7 +17,7 @@ import { t, type Lang } from './i18n';
 import { playSfx, unlockAudio } from './audio/sfx';
 import { cellKey } from './core/grid';
 import { effects, TECHS, TECH_BY_ID, techState, type TechId } from './systems/tech';
-import { checkPlacement, isTopOfColumn } from './systems/build';
+import { checkPlacement, isTopOfColumn, supportedBrickIds } from './systems/build';
 import {
   ballistaTarget, canMount, canPlaceSpike, makeSpike, mountedStructures,
   oilSplash, oilTarget, stepSpikes, structureCost, type Spike,
@@ -523,6 +523,16 @@ async function boot(): Promise<void> {
     archerTimers.delete(b.id);
   }
 
+  /** Bricks that lost their structural support become free bodies and fall. */
+  function releaseUnsupported(): void {
+    const supported = supportedBrickIds(store);
+    for (const b of store.all()) {
+      if (b.kind === 'brick' && !supported.has(b.id) && phys.isFixed(b.id)) {
+        phys.setFixed(b.id, false);
+      }
+    }
+  }
+
   function damageBrick(id: number, amount: number, wx: number, wy: number): void {
     const b = store.get(id);
     if (!b) return;
@@ -530,6 +540,7 @@ async function boot(): Promise<void> {
     if (res === 'destroyed') {
       phys.remove(id);
       onBrickDestroyed(b, wx, wy);
+      releaseUnsupported();
     } else if (res === 'alive') {
       const spr = brickSprites.get(id);
       if (spr) spr.texture = sprites.brickTex[brickVariant(b.cell?.col ?? 0, b.cell?.row ?? 0)][store.damageLevel(b)];
@@ -626,7 +637,14 @@ async function boot(): Promise<void> {
     waveTime = 0;
     schedule = spawnSchedule(run.waveIndex);
     scheduleIdx = 0;
-    phys.unfreezeAll();
+    // Mortared masonry: structurally supported bricks stay fixed; only
+    // unsupported bricks and rubble are released to physics. A sound wall
+    // therefore never creeps or self-collapses — it falls when undermined.
+    const supported = supportedBrickIds(store);
+    const released = store.all()
+      .filter(b => b.kind === 'rubble' || !supported.has(b.id))
+      .map(b => b.id);
+    phys.unfreezeOnly(released);
     ui.rootScreens.menu.visible = false;
     ui.rootScreens.tutorial.visible = false;
     ui.rootScreens.result.visible = false;

@@ -45,8 +45,10 @@ URL khusus: `?stress` (336 bata + 40 monster untuk mengukur fps),
 ## Cara bermain
 
 1. Kamu punya 60 bahan. 1 bata = 1 bahan, pemanah = 15.
-2. Susun dinding di zona bangun. Bata baru harus menempel pada tanah atau
-   bata lain — yang melayang ditolak saat dibangun, bukan jatuh diam-diam.
+2. Susun dinding di zona bangun. Bata baru harus bertumpu: di tanah, di
+   atas bata lain, atau jadi kunci lengkung di antara dua bata. Bata yang
+   menggantung satu sisi ditolak. Selama gelombang, dinding yang tertopang
+   berdiri mortared — ia hanya runtuh bila alasnya dihancurkan monster.
    Di atas bata teratas muncul parapet; di situlah struktur dipasang.
 3. Buka **Bengkel** (`B`) dan riset teknologi: bata batu, tambang, latihan
    pemanah, ranjau, kuali minyak, timpa berat, balista, perekat. Detailnya

@@ -61,6 +61,18 @@ export class PhysicsWorld {
     }
   }
 
+  isFixed(id: number): boolean {
+    const b = this.bodies.get(id);
+    return !!b && b.bodyType() === RAPIER.RigidBodyType.Fixed;
+  }
+
+  /** Unfreeze only the given bodies (unsupported bricks + rubble at wave start). */
+  unfreezeOnly(ids: Iterable<number>): void {
+    const sorted = [...new Set(ids)].sort((a, b) => a - b);
+    for (const id of sorted) this.setFixed(id, false);
+    if (sorted.length) this.world.step();
+  }
+
   /** Unfreeze every body (BUILD -> WAVE). Caller runs one empty step after. */
   unfreezeAll(): void {
     const ids = [...this.bodies.keys()].sort((a, b) => a - b);
